@@ -1,0 +1,3 @@
+[submodule "mkrtl"]
+	path = mkrtl
+	url = https://github.com/mythicalkingdom/mkrtl.git

@@ -22,7 +22,7 @@ make                  build/mkbink (and the small example build/testbink)
 make install          as root, or into a staging directory:  make install DESTDIR=/tmp/stage
 ```
 
-The attach style needs the `MKMsg` units of the MK BBS (`../mk-fpc/src`, or `make MKMSG=dir`); without them mkbink is built without that style and says so.
+The attach style needs the `MKMsg` units of the MK BBS (`../mk-fpc/src`, or `make MKMSG=dir`) and the base units of [mkrtl](https://github.com/mythicalkingdom/mkrtl) that they use (a git submodule here: `git clone --recurse-submodules` or `git submodule update --init`; a sibling `../mkrtl` is used first, `MKRTL=dir` overrides); without the MKMsg units mkbink is built without that style and says so, and mkrtl is not needed.
 
 ## Use
 
