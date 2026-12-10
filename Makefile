@@ -10,6 +10,7 @@
 #   make install          install mkbink and its notes (as root, or into a staging
 #                         directory with DESTDIR)
 #   make uninstall        remove them again
+#   make arm64            cross-compile build/arm64/mkbink for 64 bit ARM Linux (aarch64), see below
 #
 # Variables:  PREFIX=/usr/local  BINDIR=$(PREFIX)/bin
 #             DOCDIR=$(PREFIX)/share/doc/mkbink  DESTDIR=  (staging directory)
@@ -65,7 +66,28 @@ uninstall:
 	rm -rf $(DESTDIR)$(DOCDIR)
 	@echo "removed mkbink and $(DESTDIR)$(DOCDIR)"
 
+# Cross-compile for aarch64 Linux (Raspberry Pi, ARM servers) with the toolchain of mk-fpc's tools/cross-arm64.sh: fpcupdeluxe's
+# ppcrossa64 (FPCUP), the RTL and packages for aarch64 in A64 (made by running that script once), binutils-aarch64-linux-gnu and
+# libc6-dev-arm64-cross.  The MKMsg units (attach style) also need HostReg (MKHOSTREG).  The result is only linked here, not run.
+FPCUP     ?= $(HOME)/fpcupdeluxe
+A64       ?= $(HOME)/.local/share/fpc-a64linux
+MKHOSTREG ?= ../mkhostreg-fpc/src
+PPCA64     = $(FPCUP)/fpc/bin/x86_64-linux/ppcrossa64
+CROSSA64   = PPC_CONFIG_PATH=$(A64) $(PPCA64) -Tlinux -Paarch64 -O2 -XX -Xs -vewn -Fusrc/lib
+ifneq ($(wildcard $(MKMSG)/MKMsgFid.pas),)
+CROSSA64  += -dMKMSG -Fu$(MKMSG) -Fu$(MKHOSTREG) -Fibuild/arm64-units
+endif
+
+arm64:
+	@test -x $(PPCA64) || { echo "no cross compiler at $(PPCA64) (set FPCUP)"; exit 1; }
+	@test -f $(A64)/fpc.cfg || { echo "no aarch64 RTL in $(A64): run tools/cross-arm64.sh in mk-fpc once (or set A64)"; exit 1; }
+	@command -v aarch64-linux-gnu-ld >/dev/null || { echo "apt install binutils-aarch64-linux-gnu libc6-dev-arm64-cross"; exit 1; }
+	rm -rf build/arm64 build/arm64-units
+	mkdir -p build/arm64 build/arm64-units
+	$(CROSSA64) -FUbuild/arm64-units -FEbuild/arm64 src/app/mkbink.pas
+	@file build/arm64/mkbink 2>/dev/null || true
+
 clean:
 	rm -rf build
 
-.PHONY: all install uninstall clean
+.PHONY: all install uninstall clean arm64
