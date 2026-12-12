@@ -124,6 +124,7 @@ type
 
     FOnLog           : TBinkLogEvent;
     FOnAuth          : TBinkAuthEvent;
+    FOnAuthUnknown   : TBinkAuthEvent;
     FOnAuthenticated : TNotifyEvent;
     FOnProgress      : TBinkProgressEvent;
     FLastPub         : QWord;
@@ -276,6 +277,15 @@ type
       accepted and Config.Password is the password. }
     property OnAuth : TBinkAuthEvent
       read FOnAuth write FOnAuth;
+
+    { Answering side, optional: asked for the addresses OnAuth did not
+      know, and only when none of the presented addresses is known (a
+      system presents all its AKAs: the unknown ones are left out when
+      another one has a link, and must not have to agree with the
+      password of that link).  True = accept the address with this
+      password (the "accept-unknown" case). }
+    property OnAuthUnknown : TBinkAuthEvent
+      read FOnAuthUnknown write FOnAuthUnknown;
 
     { Fired just after authentication succeeded and before the
       outbound list is read: the place to choose Outbound for the
@@ -913,6 +923,24 @@ begin
     FRemote[KnownCount] := FRemote[I];
     Inc(KnownCount);
   end;
+
+  if (KnownCount = 0) and Assigned(FOnAuthUnknown) then
+    for I := 0 to High(FRemote) do
+    begin
+      Pwd := FConfig.Password;
+
+      if not FOnAuthUnknown(FRemote[I], Pwd) then
+        Continue;
+
+      if KnownCount = 0 then
+        Expected := Pwd
+      else if Pwd <> Expected then
+        AbortSession('Inconsistent password settings');
+
+      Log('Accepting unknown address ' + AddressToString(FRemote[I]));
+      FRemote[KnownCount] := FRemote[I];
+      Inc(KnownCount);
+    end;
 
   if KnownCount = 0 then
   begin

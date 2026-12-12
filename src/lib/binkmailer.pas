@@ -170,6 +170,8 @@ type
     procedure PollDone(T : TPollThread);
     function  Auth(const Remote : TFTNAddress;
                 out Password : String) : Boolean;
+    function  AuthUnknown(const Remote : TFTNAddress;
+                out Password : String) : Boolean;
     procedure NewSession(Sender : TObject; Session : TBinkSession);
     function  ActivePolls : Integer;
   public
@@ -561,12 +563,21 @@ begin
     begin
       Password := L.Password;
       Result := True;
-    end
-    else if FSetup.AcceptUnknown then
-    begin
-      Password := FSetup.Password;
-      Result := True;
     end;
+  finally
+    LeaveCriticalSection(FLock);
+  end;
+end;
+
+{ An address without a link: accepted (with the general password) when
+  accept-unknown is on, and only when no address of the caller has a link. }
+function TBinkMailer.AuthUnknown(const Remote : TFTNAddress;
+  out Password : String) : Boolean;
+begin
+  EnterCriticalSection(FLock);
+  try
+    Password := FSetup.Password;
+    Result := FSetup.AcceptUnknown;
   finally
     LeaveCriticalSection(FLock);
   end;
@@ -575,6 +586,7 @@ end;
 procedure TBinkMailer.NewSession(Sender : TObject; Session : TBinkSession);
 begin
   Session.OnAuth := @Auth;
+  Session.OnAuthUnknown := @AuthUnknown;
   SessAdd(Session, False);
 
   if FBso <> nil then
